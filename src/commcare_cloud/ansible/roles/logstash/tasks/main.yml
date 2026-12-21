@@ -1,0 +1,11 @@
+---
+
+- name: Install Logstash
+  ansible.builtin.import_tasks: install.yml
+  tags:
+    - build
+
+- name: Configure Logstash
+  ansible.builtin.import_tasks: configure.yml
+  tags:
+    - configure

@@ -1,0 +1,8 @@
+---
+
+sansible_java_apt_repo:
+  uris: https://ppa.launchpadcontent.net/openjdk-r/ppa/ubuntu
+  suites: "{{ ansible_facts.distribution_release | lower }}"
+  components: main
+sansible_java_set_as_default: true
+sansible_java_version: 7

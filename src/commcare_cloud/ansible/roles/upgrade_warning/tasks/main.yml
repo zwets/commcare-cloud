@@ -1,6 +1,6 @@
 ---
 - name: Gather fact 'distribution_version'
-  setup:
+  ansible.builtin.setup:
     gather_subset:
       - '!all'
       - '!min'
@@ -9,22 +9,22 @@
 
 - name: Create groups based on 'distribution_version'
   ansible.builtin.group_by:
-    key: ubuntu_{{ ansible_distribution_version | replace(".", "_") }}
+    key: ubuntu_{{ ansible_facts.distribution_version | replace(".", "_") }}
 
 - name: Create group for non 22.04 hosts
-  add_host:
+  ansible.builtin.add_host:
     name: '{{ item }}'
     groups: non_2204_hosts
   with_inventory_hostnames:
     - all:!ansible_skip:!ubuntu_22_04
 
 - name: Show 'distribution_version' for non 22.04 hosts
-  debug:
-    msg: "WARNING: Host {{ inventory_hostname }} is running {{ ansible_distribution }} {{ ansible_distribution_version }}"
-  loop: "{% if 'non_2204_hosts' in group_names %}['{{ inventory_hostname }}']{% else %}[]{% endif %}"
+  ansible.builtin.debug:
+    msg: "WARNING: Host {{ inventory_hostname }} is running {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+  when: "'non_2204_hosts' in group_names"
 
 - name: Show warning if non 22.04 hosts are present
-  pause:
+  ansible.builtin.pause:
     prompt: |-
 
       The hosts listed above are running an unsupported OS version.
@@ -45,4 +45,4 @@
       to your command.
 
       Press Enter to acknowledge and continue
-  when: groups.get('non_2204_hosts')
+  when: groups.get('non_2204_hosts') is truthy

@@ -4,7 +4,6 @@ import shlex
 import subprocess
 from os.path import basename, dirname
 
-from clint.textui import puts
 from commcare_cloud.cli_utils import ask, print_command
 from commcare_cloud.colors import color_notice, color_error
 from commcare_cloud.commands import shared_args
@@ -15,6 +14,8 @@ from commcare_cloud.commands.ansible.helpers import (
     get_user_arg, run_action_with_check_mode)
 from commcare_cloud.commands.command_base import CommandBase, Argument
 from commcare_cloud.parse_help import ANSIBLE_HELP_OPTIONS_PREFIX, add_to_help_text, filtered_help_message
+from commcare_cloud.secret_masking import ansible_command
+from commcare_cloud.textui import puts
 
 NON_POSITIONAL_ARGUMENTS = (
     Argument('-b', '--become', action='store_true', help=(
@@ -111,7 +112,7 @@ def run_ansible_module(ansible_context, inventory_group, module, module_args,
 
     environment = ansible_context.environment
     cmd_parts = (
-        'ansible', inventory_group,
+        *ansible_command('ansible'), inventory_group,
         '-m', module,
         '-i', environment.paths.inventory_source,
         '-a', module_args,
@@ -191,8 +192,10 @@ class RunShellCommand(CommandBase):
             (Tip: put quotes around it, as it will likely contain spaces.)
             Cannot being with `sudo`; to do that use the ansible `--become` option.
         """),
-        Argument('--silence-warnings', action='store_true',
-                 help="Silence shell warnings (such as to use another module instead)."),
+        Argument('--silence-warnings', action='store_true', help="""
+            No effect. Ansible no longer warns about commands that could use
+            another module. Accepted so that existing commands keep working.
+        """),
     ) + NON_POSITIONAL_ARGUMENTS
 
     def modify_parser(self):
@@ -207,10 +210,7 @@ class RunShellCommand(CommandBase):
                 return 0  # exit code
 
         args.module = 'shell'
-        if args.silence_warnings:
-            args.module_args = 'warn=false ' + args.shell_command
-        else:
-            args.module_args = args.shell_command
+        args.module_args = args.shell_command
         args.skip_check = True
         args.quiet = True
         del args.shell_command
@@ -270,7 +270,6 @@ class Ping(CommandBase):
 
     def run(self, args, unknown_args):
         args.shell_command = 'echo "$(hostname) - $(uptime)"'
-        args.silence_warnings = False
         return RunShellCommand(self.parser).run(args, unknown_args)
 
 

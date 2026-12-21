@@ -1,6 +1,7 @@
 ---
 - name: Install packages we would want on any machine ever
-  apt:
+  ansible.builtin.apt:
     name:
       - htop
+      - python3-debian  # required by deb822_repository
     state: present
