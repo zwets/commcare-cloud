@@ -1,0 +1,7 @@
+---
+
+dependencies:
+  - role: sansible.java
+    sansible_java_version: "{{ logstash_java_version }}"
+    tags:
+      - build

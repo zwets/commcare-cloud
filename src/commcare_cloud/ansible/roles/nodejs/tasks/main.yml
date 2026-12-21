@@ -2,11 +2,14 @@
   ansible.builtin.find:
     paths: /etc/apt/sources.list.d
     patterns:
-      - "deb_nodesource_com_node_16_x.list"
-      - "deb_nodesource_com_node_20_x.list"
+      - "deb_nodesource_com_node_*_x.list"
+      # The setup script wrote this until January 2026. It names the same
+      # repository as nodesource.sources with a different key, which makes
+      # apt update fail.
+      - "nodesource.list"
     file_type: file
   register: nodesource_lists
-  become: yes
+  become: true
 
 - name: Remove Old NodeSource files
   ansible.builtin.file:
@@ -15,26 +18,60 @@
   loop: "{{ nodesource_lists.files }}"
   loop_control:
     label: "{{ item.path }}"
-  become: yes
+  become: true
 
-- name: Run NodeSource install script
-  ansible.builtin.shell: |
-    set -o pipefail
-    curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  args:
-    executable: /bin/bash
+# One-time migration from the NodeSource setup script, which wrote this key.
+# The repository task below replaces the script's nodesource.sources.
+# Can be removed once every environment has run it.
+- name: Remove NodeSource key written by the setup script
+  ansible.builtin.file:
+    path: /usr/share/keyrings/nodesource.gpg
+    state: absent
+  become: true
+
+- name: Add NodeSource apt repository
+  ansible.builtin.deb822_repository:
+    name: nodesource
+    uris: https://deb.nodesource.com/node_24.x
+    suites: nodistro
+    components: main
+    signed_by: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+  register: nodesource_apt_repo
+  become: true
+
+- name: Update package list  # noqa: no-handler
+  # no-handler: apt cache must update before the install task below; handler would run too late
+  ansible.builtin.apt:
+    update_cache: true
+  when: nodesource_apt_repo is changed
+  become: true
 
 - name: Install nodejs packages
-  apt: name="nodejs" state=present
-  become: yes
+  ansible.builtin.apt:
+    name: nodejs
+    state: present
+  become: true
+
+- name: Get NPM registry
+  ansible.builtin.command: npm config get registry
+  register: npm_registry
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
 
 - name: Set NPM registry
-  command: 'npm config set registry http://registry.npmjs.org/'
-  become: yes
+  ansible.builtin.command: 'npm config set registry http://registry.npmjs.org/'
+  when: npm_registry.stdout != 'http://registry.npmjs.org/'
+  become: true
 
 - name: Install npm items
-  npm: name="{{ item.name }}" version="{{ item.version }}" state=present global=yes
-  become: yes
+  community.general.npm:
+    name: "{{ item.name }}"
+    version: "{{ item.version }}"
+    state: present
+    global: true
+  become: true
   with_items:
     - {name: 'n', version: '10.2.0'}
     - {name: 'less', version: '4.4.2'}
@@ -45,16 +82,45 @@
   tags:
     - npm
 
+# n and npm take the latest 24.11 and 11.6 patch releases. Only install
+# when the running version is from another release line, since the
+# command and the npm module report a change on every run.
+- name: Get Node version
+  ansible.builtin.command: node --version
+  register: node_version
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+  tags:
+    - npm
+
 - name: Update Node
-  command: 'n 24.11'
-  become: yes
+  ansible.builtin.command: 'n 24.11'
+  when: not node_version.stdout.startswith('v24.11.')
+  become: true
+  tags:
+    - npm
+
+- name: Get npm version
+  ansible.builtin.command: npm --version
+  register: npm_version
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
   tags:
     - npm
 
 - name: Install correct npm version
-  npm: name="{{ item.name }}" version="{{ item.version }}" state=present global=yes
-  become: yes
+  community.general.npm:
+    name: "{{ item.name }}"
+    version: "{{ item.version }}"
+    state: present
+    global: true
+  become: true
   with_items:
     - {name: 'npm', version: '11.6.*'}
+  when: not npm_version.stdout.startswith('11.6.')
   tags:
     - npm

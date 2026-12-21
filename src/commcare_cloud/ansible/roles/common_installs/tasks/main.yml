@@ -1,24 +1,33 @@
 ---
 
-- name: Add PostgreSQL apt key
-  apt_key: url=https://www.postgresql.org/media/keys/ACCC4CF8.asc state=present
+# One-time cleanup of the deadsnakes PPA, which 4163d99cf9 stopped adding
+# without removing it from hosts. Can be removed once every environment has
+# run it. ansible-core 2.11 wrote the PPA with the old ppa.launchpad.net URL,
+# which may be in either file.
+- name: Remove deadsnakes PPA sources written by apt_repository
+  become: true
+  ansible.builtin.file:
+    path: "/etc/apt/sources.list.d/{{ item }}"
+    state: absent
+  loop:
+    - "ppa_deadsnakes_ppa_{{ ansible_facts.distribution_release }}.list"
+    - ppa_launchpad_net_deadsnakes_ppa_ubuntu.list
+
+- name: Remove deadsnakes PPA key from the legacy apt keyring
+  ansible.builtin.import_role:
+    name: apt_legacy_keys
+  vars:
+    apt_legacy_keys:
+      - F23C5A6CF475977595C89F51BA6932366A755776
 
 - name: Add PostgreSQL apt repository
-  apt_repository: repo='deb http://apt.postgresql.org/pub/repos/apt/ {{ ansible_lsb.codename }}-pgdg main' state=present
-  register: add_postgres_repo
-
-- name: Update package list
-  apt: update_cache=yes
-  when: |
-    add_postgres_repo is defined and add_postgres_repo is changed or
-    add_pango_repo is defined and add_pango_repo is changed
-  tags:
-    - python
+  ansible.builtin.import_role:
+    name: postgresql_apt
 
 # Install base packages, common to all servers
 - name: Install common packages
-  become: yes
-  apt:
+  become: true
+  ansible.builtin.apt:
     name:
       - build-essential
       - postgresql-client-common
@@ -53,22 +62,22 @@
 
 # Install ntp package
 - name: Install NTP package when Chrony is not defined.
-  become: yes
-  apt:
+  become: true
+  ansible.builtin.apt:
     name:
       - ntp
   when: not use_chrony
 
 # Install chrony package
 - name: Install chrony package
-  become: yes
-  apt:
+  become: true
+  ansible.builtin.apt:
     name:
       - chrony
   when: use_chrony
 
 - name: add new line
-  lineinfile:
+  ansible.builtin.lineinfile:
     state: present
     dest: "/etc/chrony/chrony.conf"
     insertbefore: '^pool ntp.ubuntu.com '
@@ -77,30 +86,34 @@
   when: use_chrony
 
 - name: Install common packages (Jammy)
-  become: yes
-  apt:
+  become: true
+  ansible.builtin.apt:
     name:
       - acl
       - software-properties-common
       - ufw
-  when: ansible_distribution_version == '22.04'
+  when: ansible_facts.distribution_version == '22.04'
 
 - name: Install uv
   # snap does a system-wide install with automatic updates
-  become: yes
+  become: true
   community.general.snap:
     name: [astral-uv]
     classic: true
+  register: install_uv
+  until: install_uv is succeeded
+  retries: 4
+  delay: 2
 
 - name: Install pip packages
-  become: yes
-  pip:
+  become: true
+  ansible.builtin.pip:
     name:
       - sh
     umask: "0022"
 
 - name: Remove pip-installed uv
-  become: yes
-  pip:
+  become: true
+  ansible.builtin.pip:
     name: [uv]
     state: absent

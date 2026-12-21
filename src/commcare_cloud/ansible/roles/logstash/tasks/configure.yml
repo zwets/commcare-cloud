@@ -1,0 +1,20 @@
+---
+
+- name: Configure logstash
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/logstash/conf.d/{{ item }}"
+    mode: "0644"
+  with_items:
+    - 01-inputs.conf
+    - 10-filters.conf
+    - 90-outputs.conf
+  notify:
+    - restart logstash
+
+- name: Ensure Logstash service is started
+  become: true
+  ansible.builtin.service:
+    name: logstash
+    state: started

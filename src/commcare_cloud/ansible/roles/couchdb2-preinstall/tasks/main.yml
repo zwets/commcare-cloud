@@ -1,77 +1,63 @@
 ---
-- name: Get current couchdb version (Jammy)
-  block:
-    - name: Gather packages facts
-      package_facts:
-        manager: apt
+- name: Gather packages facts
+  ansible.builtin.package_facts:
+    manager: apt
 
-    - name: Set current couchdb version
-      set_fact:
-        couchdb_version_current: "{{ ansible_facts.packages['couchdb'][0].version | regex_search('^([0-9]\\.?)+') if ansible_facts.packages['couchdb'] is defined else 'none' }}"
-  when: ansible_distribution_version == '22.04'
+- name: Set current couchdb version
+  ansible.builtin.set_fact:
+    couchdb_version_current: >-
+      {{ ansible_facts.packages['couchdb'][0].version | regex_search('^([0-9]\.?)+')
+      if ansible_facts.packages['couchdb'] is defined else 'none' }}
 
 - name: Print current couchdb version
-  debug:
+  ansible.builtin.debug:
     var: couchdb_version_current
 
-- name: Install Erlang dependencies (Jammy)
-  block:
-    - name: Download Erlang Solutions GPG key
-      get_url:
-        url: https://binaries2.erlang-solutions.com/GPG-KEY-pmanager.asc
-        dest: /tmp/erlang-solutions-gpg.asc
-        mode: '0644'
-      check_mode: false
+- name: Remove legacy Erlang Solutions apt repository
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/erlang-solutions.list
+    state: absent
+  when: ansible_facts.distribution_version == '22.04'
 
-    - name: Add Erlang Solutions GPG key
-      apt_key:
-        file: /tmp/erlang-solutions-gpg.asc
-        state: present
+- name: Add couchdb apt key
+  ansible.builtin.copy:
+    src: 390EF70BB1EA12B2773962950EE62FB37A00258D.gpg
+    dest: /etc/apt/keyrings/
+    owner: root
+    group: root
+    mode: '0644'
 
-    - name: Add Erlang Solutions repository
-      apt_repository:
-        repo: "deb http://binaries2.erlang-solutions.com/ubuntu/ {{ ansible_distribution_release|lower }}-esl-erlang-{{ couchdb_erlang_version }} contrib"
-        state: present
-        filename: erlang-solutions
-      register: erlang_repo_added
+# One-time migration from apt_repository, which ansible-core 2.25 removes.
+# Can be removed once every environment has run it.
+- name: Remove couchdb apt source written by apt_repository
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/apache_jfrog_io_artifactory_couchdb_deb.list
+    state: absent
 
-    - name: Update apt cache after adding repository
-      apt:
-        update_cache: yes
-      when: erlang_repo_added is changed
-      check_mode: false
+- name: Add couchdb apt repository
+  ansible.builtin.deb822_repository:
+    name: couchdb
+    uris: https://apache.jfrog.io/artifactory/couchdb-deb/
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: main
+    signed_by: /etc/apt/keyrings/390EF70BB1EA12B2773962950EE62FB37A00258D.gpg
+  register: couchdb_apt_repo
 
-    - name: Install esl-erlang package
-      apt:
-        name: esl-erlang
-        state: present
-  when:
-   - ansible_distribution_version == '22.04'
-   - not ansible_check_mode
+- name: Update package list  # noqa: no-handler
+  # no-handler: apt cache must update before the install task below; handler would run too late
+  ansible.builtin.apt:
+    update_cache: true
+  when: couchdb_apt_repo is changed
 
-- name: Install couchdb (Jammy)
-  block:
-    - name: Add couchdb apt key
-      copy:
-        src: 390EF70BB1EA12B2773962950EE62FB37A00258D.gpg
-        dest: /etc/apt/keyrings/
-        owner: root
-        group: root
-        mode: '0644'
+- name: pre-seed couchdb conf
+  ansible.builtin.debconf:
+    name: couchdb
+    question: couchdb/mode
+    value: none
+    vtype: select
 
-    - name: Add couchdb apt repository
-      apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/390EF70BB1EA12B2773962950EE62FB37A00258D.gpg] https://apache.jfrog.io/artifactory/couchdb-deb/ {{ ansible_distribution_release }} main"
-        state: present
-
-    - name: pre-seed couchdb conf
-      debconf:
-        name: couchdb
-        question: couchdb/mode
-        value: none
-        vtype: select
-
-    - name: Install couchdb
-      apt:
-        name: "couchdb={{ couchdb_version }}~{{ ansible_distribution_release }}"
-  when: ansible_distribution_version == '22.04'
+- name: Install couchdb package
+  ansible.builtin.apt:
+    name: "couchdb={{ couchdb_version }}~{{ ansible_facts.distribution_release }}"
+    update_cache: true
+    cache_valid_time: 3600

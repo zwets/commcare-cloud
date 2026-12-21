@@ -1,0 +1,11 @@
+---
+
+logstash_family: "7.x"
+logstash_group: logstash
+logstash_java_version: 8
+logstash_plugins:
+  - logstash-patterns-core
+  - logstash-filter-alter
+  - logstash-output-datadog_metrics
+logstash_user: logstash
+logstash_version: 1:7.5.2-1

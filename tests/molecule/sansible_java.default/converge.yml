@@ -1,0 +1,18 @@
+---
+- name: Converge
+  hosts: all
+  vars:
+    # As set in deploy_logstash.yml
+    sansible_java_version: 8
+  tasks:
+    - name: Use the fake PPA from prepare.yml
+      when: lookup('env', 'MOLECULE_SANSIBLE_JAVA_REAL_INSTALL') != '1'
+      ansible.builtin.set_fact:
+        sansible_java_apt_repo:
+          uris: file:/var/tmp/fake-ppa
+          suites: ./
+          trusted: true
+
+    - name: Include sansible.java
+      ansible.builtin.include_role:
+        name: sansible.java
