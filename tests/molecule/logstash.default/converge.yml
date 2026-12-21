@@ -1,0 +1,21 @@
+---
+- name: Use the fake repos from prepare.yml
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Point sansible.java and the Elastic repo at the fakes
+      when: lookup('env', 'MOLECULE_LOGSTASH_REAL_INSTALL') != '1'
+      ansible.builtin.set_fact:
+        # The fake repos are flat and unsigned.
+        sansible_java_apt_repo:
+          uris: file:/var/tmp/fake-ppa
+          suites: ./
+          trusted: true
+        elastic_apt_repo:
+          uris: http://127.0.0.1:8080
+          suites: ./
+          signed_by: http://127.0.0.1:8080/GPG-KEY-elasticsearch
+          trusted: true
+
+- name: Deploy logstash and filebeat
+  ansible.builtin.import_playbook: ../../../src/commcare_cloud/ansible/deploy_logstash.yml

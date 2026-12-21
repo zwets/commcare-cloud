@@ -1,12 +1,13 @@
 ---
 - name: Running 'df -h' command
-  command: df -h
+  ansible.builtin.command: df -h
   register: disk_usage
 
 - name: Save disk usage stats
-  copy:
+  ansible.builtin.copy:
     content: "{{ disk_usage.stdout }}\n"
     dest: "{{ audit_directory }}/disk_usage.txt"
     mode: '0644'
   delegate_to: localhost
+  become: true
   become_user: "{{ control_user }}"

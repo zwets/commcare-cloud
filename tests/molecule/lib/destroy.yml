@@ -23,27 +23,26 @@
       loop_control:
         label: "{{ item.name }}"
 
-    - name: Destroy molecule network(s)
+    - name: Destroy molecule network
+      # Created by create.yml for scenarios with more than one platform
       ansible.builtin.shell: |
-        if {{ container_engine }} network inspect {{ item | quote }} >/dev/null 2>&1; then
-          {{ container_engine }} network rm {{ item | quote }} >/dev/null || exit $?
+        if {{ container_engine }} network inspect {{ molecule_yml.scenario.name | quote }} >/dev/null 2>&1; then
+          {{ container_engine }} network rm {{ molecule_yml.scenario.name | quote }} >/dev/null || exit $?
           echo removed
         fi
       register: network_result
       changed_when: network_result.stdout == 'removed'
-      loop: >-
-        {{
-          molecule_yml.platforms
-          | selectattr('networks', 'defined')
-          | map(attribute='networks') | flatten
-          | map(attribute='name') | unique
-        }}
+      when: molecule_yml.platforms | length > 1
 
     - name: Delete fact cache
       # Molecule only prunes the ephemeral directory at the end of a full
       # sequence, so after `--destroy=never` the next run would otherwise reuse
-      # facts gathered from the old container.
+      # facts gathered from the old container. Keep the directory: ansible-core
+      # writes the cache after every task and fails if it is gone, which breaks
+      # any play that follows this one (e.g. deploy_hq's destroy.yml).
       ansible.builtin.file:
-        path: "{{ lookup('config', 'CACHE_PLUGIN_CONNECTION') }}"
+        path: "{{ item }}"
         state: absent
-      when: lookup('config', 'CACHE_PLUGIN_CONNECTION')
+      loop: "{{ query('fileglob', fact_cache ~ '/*') if fact_cache else [] }}"
+      vars:
+        fact_cache: "{{ lookup('config', 'CACHE_PLUGIN_CONNECTION') }}"

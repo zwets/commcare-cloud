@@ -1,5 +1,6 @@
 dev_users:
   present:
+    - ahmadvazirna
     - aphulera
     - ayadav
     - cellowitz
@@ -7,7 +8,6 @@ dev_users:
     - conroyricketts
     - csmit
     - ctsims
-    - czue
     - dmiller
     - droberts
     - dviggiano
@@ -27,10 +27,13 @@ dev_users:
     - jtank
   absent:
     - adunn
+    - aivanov
     - akjain
     - astone
     - biyeun
+    - bmohanty
     - cstahl
+    - czue
     - dchung
     - devanshhooda
     - dochoa
@@ -41,19 +44,27 @@ dev_users:
     - jroth
     - jschweers
     - jtang
+    - kdubrovsky
     - knguyen
+    - lravula
     - matthewriley
     - mlee
     - mriley
     - mperosa
+    - nking
     - npellegrino
     - nsharma
+    - pkasha
     - pvaidyanathan
+    - pviswa
+    - rganne
     - rkumar
     - rnegi
     - rpietersen
     - sbansal
+    - scao
     - schauhan
+    - schinthala
     - sherbers
     - sgoswami
     - spokhriyal

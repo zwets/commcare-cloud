@@ -7,8 +7,6 @@ import ansible
 from packaging import version
 from copy import deepcopy
 
-from clint.textui import puts
-
 from commcare_cloud.alias import commcare_cloud
 from commcare_cloud.cli_utils import ask, has_arg, check_branch, print_command, has_local_connection_arg
 from commcare_cloud.user_utils import get_dev_username
@@ -22,6 +20,8 @@ from commcare_cloud.commands.command_base import CommandBase, Argument
 from commcare_cloud.environment.main import get_environment
 from commcare_cloud.environment.paths import ANSIBLE_DIR
 from commcare_cloud.parse_help import ANSIBLE_HELP_OPTIONS_PREFIX, add_to_help_text, filtered_help_message
+from commcare_cloud.secret_masking import ansible_command
+from commcare_cloud.textui import puts
 
 
 class AnsiblePlaybook(CommandBase):
@@ -104,7 +104,7 @@ def run_ansible_playbook(
             return ()
 
     def ansible_playbook(playbook, *cmd_args):
-        min_ansible_version = "2.10.0"
+        min_ansible_version = "2.22.0"
         if version.parse(ansible.__version__) < version.parse(min_ansible_version):
             puts(color_error(
                 f"The version of ansible-core you have installed ({ansible.__version__}) "
@@ -126,7 +126,7 @@ def run_ansible_playbook(
             playbook_path = os.path.join(ANSIBLE_DIR, '{playbook}'.format(playbook=playbook))
         environment = ansible_context.environment
         cmd_parts = (
-            'ansible-playbook',
+            *ansible_command('ansible-playbook'),
             playbook_path,
             '-i', environment.paths.inventory_source,
             '-e', '@{}'.format(environment.paths.public_yml),
@@ -340,7 +340,6 @@ class BootstrapUsers(_AnsiblePlaybookAlias):
         public_vars = environment.public_vars
         unknown_args += (
             '--tags=bootstrap-users',
-            '--skip-tags=validate_key',
         ) + get_user_arg(public_vars, unknown_args, use_factory_auth=True)
 
         if not public_vars.get('commcare_cloud_pem') and not has_local_connection_arg(unknown_args):
@@ -359,9 +358,10 @@ class UpdateUsers(_AnsiblePlaybookAlias):
     """
 
     def run(self, args, unknown_args):
-        username = get_dev_username(args.env_name)
+        # prevent lockout: only present dev users may update users
+        get_dev_username(args.env_name)
         args.playbook = 'deploy_stack.yml'
-        unknown_args += ('--tags=users,update_users', '-e ssh_user=' + shlex.quote(username))
+        unknown_args += ('--tags=users,update_users',)
         return AnsiblePlaybook(self.parser).run(args, unknown_args)
 
 

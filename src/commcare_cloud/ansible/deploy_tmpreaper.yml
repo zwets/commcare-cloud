@@ -7,9 +7,10 @@
   roles:
     - role: tmpreaper
       tags: 'tmpreaper'
+      tmpreaper_time: '2d'
   tasks:
     - name: "Remove cron"
-      cron:
+      ansible.builtin.cron:
         name: tmpreaper
         hour: "{{tmpreaper_cron_hour}}"
         minute: "{{tmpreaper_cron_minute}}"

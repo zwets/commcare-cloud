@@ -1,25 +1,27 @@
-- name: Rolling restart webworker services - ({{ webworker_hosts }})
-  hosts: "{{ webworker_hosts }}"
+- name: Rolling restart webworker services - ({{ webworker_hosts | default('webworkers') }})
+  hosts: "{{ webworker_hosts | default('webworkers') }}"
   serial: ["10%", "40%", "100%"]
   become: true
   any_errors_fatal: true
   pre_tasks:
     - name: Decommission hosts
-      import_role:
+      ansible.builtin.import_role:
         name: deploy_hq
         tasks_from: commission_hosts
       vars:
         comment: true
   post_tasks:
     - name: Recommission hosts
-      import_role:
+      ansible.builtin.import_role:
         name: deploy_hq
         tasks_from: commission_hosts
       vars:
         comment: false
   tasks:
     - name: Restart
-      command: supervisorctl {{ item }}
+      ansible.builtin.command: supervisorctl {{ item }}  # noqa: command-instead-of-module
+      # command-instead-of-module: the supervisorctl module can't run reread
+      # or update on their own
       register: stop_loop_hack
       when: not stop_loop_hack.failed | default(False)
       loop:

@@ -5,24 +5,26 @@ import pickle
 import time
 from io import open
 
-from ansible_collections.amazon.aws.plugins.lookup import aws_secret
+from ansible_collections.amazon.aws.plugins.lookup import secretsmanager_secret
 from cryptography.fernet import Fernet, InvalidToken
+
+from commcare_cloud.secret_masking import register_secret_value
 
 __metaclass__ = type
 
 
-DOCUMENTATION = aws_secret.DOCUMENTATION
-RETURN = aws_secret.RETURN
+DOCUMENTATION = secretsmanager_secret.DOCUMENTATION
+RETURN = secretsmanager_secret.RETURN
 
 LOOKUP_IN_PROGRESS_ON_ANOTHER_FORK = b'FETCHING'
 
 
-class LookupModule(aws_secret.LookupModule):
+class LookupModule(secretsmanager_secret.LookupModule):
     """
-    commcare-cloud's wrapper around aws_secret
+    commcare-cloud's wrapper around amazon.aws.secretsmanager_secret
 
-    Adds commcare-cloud specific caching to aws_secret lookup plugin for big speedup
-    Also assumes the value is json and returns the string json-decoded unlike aws_secret.
+    Adds commcare-cloud specific caching to the lookup plugin for big speedup
+    Also assumes the value is json and returns the string json-decoded unlike secretsmanager_secret.
 
     To cache even between forks of the same process/run, we use a one-time process-wide key
     to encrypt values and write them to disk in files <env_dir>/.generated/.
@@ -45,16 +47,20 @@ class LookupModule(aws_secret.LookupModule):
                     value = e
                 self.set_cache(term, value, inventory_dir=variables['inventory_dir'])
         except Exception as e:
-            logging.warn('There was an error fetching or caching the secret: {}'.format(e))
+            logging.warning('There was an error fetching or caching the secret: {}'.format(e))
             raise
 
         if isinstance(value, Exception):
             raise value
         else:
-            # This line makes this plugin not a drop-in replacement for the built-in aws_secret plugin.
+            # This line makes this plugin not a drop-in replacement for secretsmanager_secret.
             # Doing the json decoding here (and thus assuming that the secrets are all json encoded)
             # is less elegant than doing it outside this plugin, but greatly simplified the error handling.
-            return [json.loads(item) for item in value]
+            values = [json.loads(item) for item in value]
+            secret_name = term.rsplit('/', 1)[-1]
+            for item in values:
+                register_secret_value((secret_name,), item)
+            return values
 
     def get_cache(self, term, inventory_dir):
         start_time = time.time()
@@ -94,7 +100,7 @@ class LookupModule(aws_secret.LookupModule):
             with open(self._secrets_cache_filename(term, inventory_dir=inventory_dir), 'wb') as f:
                 f.write(Fernet(self._encryption_key()).encrypt(pickle.dumps(value)))
         except Exception as e:
-            logging.warn('There was an error caching the secret {}'.format(e))
+            logging.warning('There was an error caching the secret {}'.format(e))
             raise
 
     def _encryption_key(self):

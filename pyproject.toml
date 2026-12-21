@@ -7,14 +7,16 @@ name = "commcare-cloud"
 version = "0.0.0"
 description = "A tool for managing commcare deploys."
 license = "BSD-3-Clause"
-requires-python = "~=3.10.0"
+requires-python = "~=3.13.0"
 dependencies = [
-    "ansible~=4.3",
+    # When upgrading ansible-core, also update the collection versions in
+    # src/commcare_cloud/ansible/galaxy/requirements.yml, as its comment
+    # describes.
+    "ansible-core~=2.22.1",
     "ansible-inventory==0.6.4",
-    "ansible-vault==2.1.0",
     "attrs",
     "boto3",
-    "clint",
+    "commcare-cloud-galaxy",
     "couchdb-cluster-admin",
     "cryptography",
     "datadog>=0.2.0",
@@ -28,7 +30,6 @@ dependencies = [
     "pycryptodome>=3.6.6",
     "PyGithub",
     "pytz",
-    "setuptools<81",
     "sh",
     "simplejson",
     "tabulate",
@@ -42,7 +43,7 @@ ansible-lint-cloud = "commcare_cloud.ansible_lint:main"
 
 [dependency-groups]
 test = [
-    "ansible-lint==5.4.0",
+    "ansible-lint==26.6.0",
     "docopt",
     "molecule",
     "molecule-plugins[docker,podman]",
@@ -55,6 +56,10 @@ dev = [
     "pdbp",
     {include-group = "test"},
 ]
+
+[tool.uv.sources]
+# Galaxy roles and collections, installed by building this local package.
+commcare-cloud-galaxy = { path = "src/commcare_cloud/ansible/galaxy" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

@@ -3,9 +3,46 @@
 # Exceptions for other rules are allowed via .ansible-lint-ignore
 
 exclude_paths:
-  - src/commcare_cloud/ansible/requirements.yml
+  - src/commcare_cloud/ansible/galaxy/
+  # Lint checks only a plugin's EXAMPLES, which this plugin doesn't have.
+  # Reading them fails here because the parser can't handle DOCUMENTATION
+  # assigned from another module (this plugin reuses its parent's).
+  - src/commcare_cloud/ansible/plugins/lookup/cchq_aws_secret.py
+  # Galaxy roles, installed by `uv sync` in the virtualenv, which CI
+  # creates in the checkout.
+  - .venv/
 
 skip_list:
   - meta-no-info     # local roles are not published on Ansible Galaxy
   - no-changed-when  # command/shell tasks intentionally omit changed_when
   - role-name        # roles use path-style names (nested role directories)
+  # run_once is unreliable under the free strategy, which run-once[play]
+  # flags on any play that uses it.
+  - run-once[task]
+  # Whitespace style only. It never catches a real bug (jinja[invalid] does that).
+  - jinja[spacing]
+  # Cosmetic, and renaming a handler means updating every notify: of it.
+  - name[casing]
+  # Ansible never prints the names of imported tasks, roles or playbooks,
+  # and an unnamed play prints its hosts. Name tasks where the output
+  # would otherwise be unclear (ansible-lint will not remind you).
+  - name[missing]
+  - name[play]
+  # Role variables predate the rule, and many are environment config keys.
+  # Prefixing only new ones would leave each role with mixed names.
+  - var-naming[no-role-prefix]
+
+# Galaxy roles and collections are installed by `uv sync`.
+offline: true
+
+# Variables that playbooks require on the command line (-e), for the syntax
+# check, which runs without them. The values only need to template.
+extra_vars:
+  chaos_hosts: lint            # deploy_chaos.yml
+  desired_state: started       # service_playbooks/kafka.yml
+  hostA: lint                  # setup_bidirectional_auth.yml
+  hostB: lint
+  new_version: "14"            # pg_upgrade_*.yml
+  old_version: "12"
+  role: chaos                  # run_role.yml (must name a real role)
+  standby: lint                # promote_pg_standby.yml, setup_pg_standby.yml

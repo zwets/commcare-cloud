@@ -7,6 +7,24 @@ need to be applied on your environment to keep it up to date.
 
 ### Changelog
 
+#### **2026-12-17** [Upgrade CouchDB to 3.5.3](0104-couchdb-upgrade-3.5.3.md)
+The default CouchDB version is now 3.5.3. Upgrade your CouchDB nodes from
+3.5.0 to 3.5.3 with a rolling upgrade, one node at a time.
+
+
+---
+#### **2026-12-10** [Remove UserCacheInvalidatePillow](0103-remove-user-cache-invalidate-pillow.md)
+The `UserCacheInvalidatePillow` pillow is being removed from CommCare HQ
+because nothing depends on it anymore. Remove it from your
+`app-processes.yml` before deploying a version of CommCare HQ without it.
+
+
+---
+#### **2026-11-19** [Upgrade nginx to 1.30.7](0102-upgrade-nginx-1.30.7.md)
+nginx is upgraded from 1.28.0 to 1.30.7, the current stable release.
+
+
+---
 #### **2026-09-15** [Hide Set-Cookie header in nginx](0101-nginx-hide-set-cookie-header.md)
 An issue was found in the nginx cache configuration
 for certain requests under apps/download in CommCare HQ.
