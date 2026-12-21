@@ -69,8 +69,9 @@ pillows:
       num_processes: 1
     UpdateUserSyncHistoryPillow:
       num_processes: 1
-    UserCacheInvalidatePillow:
-      num_processes: 1
+# 2026-12-21 remove (https://commcare-cloud.readthedocs.io/en/latest/changelog/0103-remove-user-cache-invalidate-pillow.html)
+#    UserCacheInvalidatePillow:
+#      num_processes: 1
     UserGroupsDbKafkaPillow:
       num_processes: 1
     case-pillow:
